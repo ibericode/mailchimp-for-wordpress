@@ -4,7 +4,6 @@
 node_modules/
 build/
 phpunit.xml
-composer.lock
 .idea
 vendor/
 npm-debug.log
