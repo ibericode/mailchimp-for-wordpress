@@ -1,6 +1,11 @@
 Changelog
 =========
 
+= 4.15.1 =
+
+- Security: Remove square brackets from the values of dynamic content tags, like `{data key="..."}` and `{cookie name="..."}`. In `{current_url}` and `{current_path}` they are URL-encoded instead. The encoding added in 4.15.0 was undone by WordPress when the form was shown with the `[mc4wp_form]` shortcode, so a value could still run a shortcode on pages that process shortcodes twice, like with some page builders.
+
+
 = 4.15.0 =
 
 _Release date: Nov 3, 2026_

@@ -43,11 +43,19 @@ class MC4WP_Form_Tags_Test extends TestCase
             return $t->replace_in_form_content($html, $f, $e);
         };
 
-        // square brackets are encoded, so that a value can not form a shortcode
-        self::assertEquals('<p>&#91;caption&#93;x&#91;/caption&#93;</p>', $replace('<p>{data key="x"}</p>', '[caption]x[/caption]'));
-        self::assertEquals('<input value="&#91;x&#93;">', $replace('<input value="{data key=x}">', '[x]'));
-        self::assertEquals('<input value=&#91;x&#93;>', $replace('<input value={data key=x}>', '[x]'));
-        self::assertEquals('<a href="/?a=&#91;x&#93;">Continue</a>', $replace('<a href="/?a={data key=x}">Continue</a>', '[x]'));
+        // square brackets are removed, so that a value can not form a shortcode
+        self::assertEquals('<p>captionx/caption</p>', $replace('<p>{data key="x"}</p>', '[caption]x[/caption]'));
+        self::assertEquals('<p>evil attr=&#039;x&#039;</p>', $replace('<p>{data key="x"}</p>', "[evil attr='x']"));
+        self::assertEquals('<input value="x">', $replace('<input value="{data key=x}">', '[x]'));
+        self::assertEquals('<input value=x>', $replace('<input value={data key=x}>', '[x]'));
+        self::assertEquals('<a href="/?a=x">Continue</a>', $replace('<a href="/?a={data key=x}">Continue</a>', '[x]'));
+        self::assertEquals('<p>x</p>', $replace('<p>{data key="missing" default="[x]"}</p>', ''));
+        self::assertEquals('<p>x</p>', $replace('<p>{data key="x"}</p>', ['[x]', '']));
+
+        // square brackets are removed before the protocol is checked
+        self::assertEquals('<a href="">Continue</a>', $replace('<a href="{data key=\'x\'}">Continue</a>', 'java[script:alert(1)'));
+        self::assertEquals('<a href="">Continue</a>', $replace('<a href="{data key=\'x\'}">Continue</a>', 'java]script:alert(1)'));
+        self::assertEquals('<a href="">Continue</a>', $replace('<a href="{data key=\'y\'}{data key=\'x\'}">Continue</a>', 'script:alert(1)', 'java['));
 
         // text: colons are kept
         self::assertEquals('Subject: Re: hello', $replace('Subject: {data key="x"}', 'Re: hello'));
@@ -117,5 +125,39 @@ class MC4WP_Form_Tags_Test extends TestCase
         self::assertEquals('<a href="&amp;#106;avascript:alert(1)">Continue</a>', $replace('<a href="{data key=\'x\'}">Continue</a>', '&#106;avascript:alert(1)'));
         self::assertEquals('<input value=x&#32;onfocus=alert(1)>', $replace('<input value={data key=x}>', 'x onfocus=alert(1)'));
         self::assertEquals('<input value="&quot;&#32;onfocus=&quot;alert(1)">', $replace('<input value="{data key=x}">', '" onfocus="alert(1)'));
+        self::assertEquals('<p>evil&#32;attr=&#039;x&#039;</p>', $replace('<p>{data key="x"}</p>', "[evil attr='x']"));
+        self::assertEquals('<a href="">Continue</a>', $replace('<a href="{data key=\'x\'}">Continue</a>', 'java[script:alert(1)'));
+    }
+
+    public function test_replace_removes_square_brackets_in_other_escape_modes(): void
+    {
+        $t = new MC4WP_Form_Tags();
+        $t->register();
+        $f = new MC4WP_Form(1, new WP_Post(), []);
+
+        $_GET['x'] = "[evil attr='x']";
+        self::assertEquals('/thanks/?ref=evil+attr%3D%27x%27', $t->replace_in_form_redirect_url('/thanks/?ref={data key="x"}', $f));
+
+        $replace = Closure::bind(
+            function ($string) {
+                return $this->replace_in_attributes($string);
+            },
+            $t,
+            MC4WP_Dynamic_Content_Tags::class
+        );
+        self::assertEquals('evil attr=&#039;x&#039;', $replace('{data key="x"}'));
+    }
+
+    public function test_replace_percent_encodes_square_brackets_in_urls(): void
+    {
+        $t = new MC4WP_Form_Tags();
+        $t->register();
+        $f = new MC4WP_Form(1, new WP_Post(), []);
+        $e = new MC4WP_Form_Element($f, 1, []);
+
+        $_SERVER['REQUEST_URI'] = '/page/?a[]=1&b=[evil]';
+        self::assertEquals('<input type="hidden" value="/page/?a%5B%5D=1&amp;b=%5Bevil%5D">', $t->replace_in_form_content('<input type="hidden" value="{current_path}">', $f, $e));
+        self::assertEquals('<p>/page/?a%5B%5D=1&amp;b=%5Bevil%5D</p>', $t->replace_in_form_content('<p>{current_path}</p>', $f, $e));
+        unset($_SERVER['REQUEST_URI']);
     }
 }

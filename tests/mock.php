@@ -107,6 +107,11 @@ function esc_html($value)
     return htmlspecialchars($value);
 }
 
+function esc_attr($value)
+{
+    return htmlspecialchars($value, ENT_QUOTES);
+}
+
 /** @ignore */
 function wp_allowed_protocols()
 {

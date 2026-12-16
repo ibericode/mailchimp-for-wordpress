@@ -12,10 +12,6 @@ abstract class MC4WP_Dynamic_Content_Tags
 
     private const WHITESPACE_REFERENCES = [' ' => '&#32;', "\t" => '&#9;', "\n" => '&#10;', "\r" => '&#13;', "\f" => '&#12;'];
 
-    // Square brackets are encoded in every replacement value, so that a value can not form a shortcode when the output is
-    // passed through do_shortcode, like for the form block.
-    private const SHORTCODE_REFERENCES = ['[' => '&#91;', ']' => '&#93;'];
-
     /**
      * @var callable The escape function for replacement values.
      */
@@ -46,11 +42,13 @@ abstract class MC4WP_Dynamic_Content_Tags
         $this->tags['current_url'] = [
             'description' => __('The URL of the page.', 'mailchimp-for-wp'),
             'callback'    => 'mc4wp_get_request_url',
+            'url'         => true,
         ];
 
         $this->tags['current_path'] = [
             'description' => __('The path of the page.', 'mailchimp-for-wp'),
             'callback'    => 'mc4wp_get_request_path',
+            'url'         => true,
         ];
 
         $this->tags['date'] = [
@@ -117,7 +115,7 @@ abstract class MC4WP_Dynamic_Content_Tags
 
             // escape replacement value, unless it's configured as providing raw HTML (like {response})
             if (!isset($tags[$tag]['raw_html']) || !$tags[$tag]['raw_html']) {
-                $replacement = strtr(call_user_func($this->escape_function, $replacement), self::SHORTCODE_REFERENCES);
+                $replacement = call_user_func($this->escape_function, $replacement);
             }
 
             return $replacement;
@@ -128,7 +126,7 @@ abstract class MC4WP_Dynamic_Content_Tags
     }
 
     /**
-     * Returns the unescaped value of a registered dynamic content tag.
+     * Returns the unescaped value of a registered dynamic content tag, without square brackets.
      *
      * @param array $matches
      *
@@ -137,7 +135,28 @@ abstract class MC4WP_Dynamic_Content_Tags
     private function get_tag_value(array $matches)
     {
         $config = $this->all()[$matches[1]];
+        $value  = $this->get_raw_tag_value($config, $matches);
 
+        if (! empty($config['raw_html']) || ! (is_scalar($value) || (is_object($value) && method_exists($value, '__toString')))) {
+            return $value;
+        }
+
+        // Square brackets are removed from every value, so that a value can not form a shortcode when the output is passed
+        // through do_shortcode, like for the form block or for the [mc4wp_form] shortcode on a page that processes shortcodes
+        // twice. Encoding them as character references is not enough, as WordPress core and other plugins decode them.
+        // This happens before a value is checked and escaped, so that the checked value is the value in the output.
+        // In URLs, square brackets are percent-encoded instead, which does not change the meaning of the URL.
+        return strtr((string) $value, empty($config['url']) ? ['[' => '', ']' => ''] : ['[' => '%5B', ']' => '%5D']);
+    }
+
+    /**
+     * @param array $config
+     * @param array $matches
+     *
+     * @return mixed
+     */
+    private function get_raw_tag_value(array $config, array $matches)
+    {
         if (isset($config['replacement'])) {
             return $config['replacement'];
         }
@@ -234,7 +253,7 @@ abstract class MC4WP_Dynamic_Content_Tags
 
                 // In text, or in a comment, script, style or textarea.
                 // Escape the value, unless it's configured as providing raw HTML (like {response}).
-                return empty($tags[$matches[$i][1]]['raw_html']) ? strtr(esc_html($values[$i]), self::SHORTCODE_REFERENCES) : $values[$i];
+                return empty($tags[$matches[$i][1]]['raw_html']) ? esc_html($values[$i]) : $values[$i];
             },
             $html
         );
@@ -325,7 +344,7 @@ abstract class MC4WP_Dynamic_Content_Tags
 
     /**
      * Escapes a value for an attribute value. Encodes every ampersand, so that the browser sees the same value that was
-     * checked, whitespace, which would otherwise end an unquoted attribute value, and square brackets.
+     * checked, and whitespace, which would otherwise end an unquoted attribute value.
      *
      * @param mixed $value
      *
@@ -333,7 +352,7 @@ abstract class MC4WP_Dynamic_Content_Tags
      */
     private function escape_attribute($value)
     {
-        return strtr(htmlspecialchars((string) $value, ENT_QUOTES), self::WHITESPACE_REFERENCES + self::SHORTCODE_REFERENCES);
+        return strtr(htmlspecialchars((string) $value, ENT_QUOTES), self::WHITESPACE_REFERENCES);
     }
 
     /**
