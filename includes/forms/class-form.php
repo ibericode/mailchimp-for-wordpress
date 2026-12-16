@@ -316,6 +316,7 @@ class MC4WP_Form
             }
 
             // run final value through gettext filter to allow translation of stored setting values
+            // @phpstan-ignore argument.type (stored setting, translated on purpose)
             $messages[ $key ] = __($message_text, 'mailchimp-for-wp'); // phpcs:ignore
         }
 

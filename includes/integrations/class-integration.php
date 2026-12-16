@@ -180,6 +180,7 @@ abstract class MC4WP_Integration
         // run saved value through gettext filter
         // this allows people to use a plugin like Loco Translate to translate this message
         // without updating the setting itself
+        // @phpstan-ignore argument.type (stored setting, translated on purpose)
         $label = __($label, 'mailchimp-for-wp'); // phpcs:ignore
 
         /**
