@@ -4,6 +4,8 @@ Changelog
 = 4.15.1 =
 
 - Security: Remove square brackets from the values of dynamic content tags, like `{data key="..."}` and `{cookie name="..."}`. In `{current_url}` and `{current_path}` they are URL-encoded instead. The encoding added in 4.15.0 was undone by WordPress when the form was shown with the `[mc4wp_form]` shortcode, so a value could still run a shortcode on pages that process shortcodes twice, like with some page builders.
+- Forms: Sandbox the form preview in the form editor, so that scripts on the previewed page (like ads) can no longer redirect the editor to another page. Thanks [theluckystrike](https://github.com/theluckystrike)!
+- Misc: Fix a fatal error when fetching your Mailchimp lists on servers where `set_time_limit()` is disabled. Thanks [mehmetsali34](https://github.com/mehmetsali34) for reporting this!
 
 
 = 4.15.0 =
