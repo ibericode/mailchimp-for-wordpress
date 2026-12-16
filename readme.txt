@@ -4,7 +4,7 @@ Donate link: https://www.mc4wp.com/contribute/#utm_source=wp-plugin-repo&utm_med
 Tags: mailchimp, subscribe, email, newsletter, form
 Requires at least: 5.3
 Tested up to: 7.1
-Stable tag: 4.15.0
+Stable tag: 4.15.1
 License: GPL-3.0-or-later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires PHP: 7.4
@@ -203,6 +203,13 @@ Minor improvements and re-added support for Goodbye Captcha integration.
 
 == Changelog ==
 
+= 4.15.1 =
+
+- Security: Remove square brackets from the values of dynamic content tags, like `{data key="..."}` and `{cookie name="..."}`. In `{current_url}` and `{current_path}` they are URL-encoded instead. The encoding added in 4.15.0 was undone by WordPress when the form was shown with the `[mc4wp_form]` shortcode, so a value could still run a shortcode on pages that process shortcodes twice, like with some page builders.
+- Forms: Sandbox the form preview in the form editor, so that scripts on the previewed page (like ads) can no longer redirect the editor to another page. Thanks [theluckystrike](https://github.com/theluckystrike)!
+- Misc: Fix a fatal error when fetching your Mailchimp lists on servers where `set_time_limit()` is disabled. Thanks [mehmetsali34](https://github.com/mehmetsali34) for reporting this!
+
+
 = 4.15.0 =
 
 _Release date: Nov 3, 2026_
@@ -250,16 +257,5 @@ _Release date: Jun 22, 2026_
 - Misc: Prevent direct access to plugin configuration files.
 - Misc: Remove the plugin review request from the footer of plugin admin pages.
 - Security: Add Patchstack vulnerability disclosure instructions to the plugin FAQ and security policy.
-
-
-= 4.13.0 =
-
-_Release date: Jun 1, 2026_
-
-- Improve performance by preloading core plugin classes and skipping dynamic content tag parsing when no tags are present.
-- Improve security for admin AJAX requests by adding a nonce check and stricter audience ID handling.
-- Improve dynamic content tag replacement by removing broken regular expressions.
-- Improve form preview output by disabling PHP error display during preview rendering.
-- Update JavaScript dependencies and pass admin script data using `wp_add_inline_script()`.
 
 [View the full changelog on GitHub](https://github.com/ibericode/mailchimp-for-wordpress/blob/main/CHANGELOG.md)
