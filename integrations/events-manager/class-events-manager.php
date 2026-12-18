@@ -21,6 +21,26 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
      */
     public $description = 'Subscribes people from Events Manager booking forms.';
 
+    /**
+     * Booking meta key in which the opt-in is stored until the booking is approved.
+     */
+    const OPTIN_META_KEY = 'mc4wp_optin';
+
+    /**
+     * Booking status of an approved booking.
+     */
+    const STATUS_APPROVED = 1;
+
+    /**
+     * @return array
+     */
+    protected function get_default_options()
+    {
+        $defaults                              = parent::get_default_options();
+        $defaults['subscribe_on_confirmation'] = 1;
+        return $defaults;
+    }
+
 
     /**
      * Add hooks
@@ -38,7 +58,30 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
             add_action('em_checkout_form_after_user_details', [ $this, 'output_checkbox' ], 20, 0);
         }
 
+        // remember the opt-in with the booking, so we can still subscribe when the booking is approved later on (eg. after payment)
+        add_filter('em_booking_get_post', [ $this, 'save_optin' ], 10, 2);
+        add_filter('em_multiple_booking_get_post', [ $this, 'save_optin' ], 10, 2);
+
         add_action('em_bookings_added', [ $this, 'subscribe_from_events_manager' ], 5);
+        add_action('em_booking_status_changed', [ $this, 'subscribe_on_booking_approval' ], 10, 2);
+    }
+
+    /**
+     * Stores the opt-in in the booking meta. This is saved together with the booking.
+     *
+     * @hooked em_booking_get_post
+     * @hooked em_multiple_booking_get_post
+     * @param bool $result
+     * @param EM_Booking $booking
+     * @return bool
+     */
+    public function save_optin($result, $booking)
+    {
+        if ($this->triggered()) {
+            $booking->booking_meta[ self::OPTIN_META_KEY ] = 1;
+        }
+
+        return $result;
     }
 
     /**
@@ -65,6 +108,11 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
     /**
      * Subscribe from Events Manager booking forms.
      *
+     * Bookings that are approved right away (eg. free events without manual approval) are subscribed immediately.
+     * Other bookings (eg. awaiting payment or approval) are subscribed once their status changes to approved,
+     * unless the "Subscribe when booking is confirmed" setting is disabled.
+     *
+     * @hooked em_bookings_added
      * @param EM_Booking $booking Can also be an EM_Multiple_Booking when using the multiple bookings mode of Events Manager Pro.
      * @return bool
      */
@@ -75,9 +123,49 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
             return false;
         }
 
+        // not approved yet, wait for the status change
+        if ($this->options['subscribe_on_confirmation'] && (int) $booking->booking_status !== self::STATUS_APPROVED) {
+            return false;
+        }
+
+        return $this->subscribe_from_booking($booking);
+    }
+
+    /**
+     * Subscribe when a booking is approved, eg. after a payment was confirmed by the payment gateway or an admin approved the booking.
+     *
+     * @hooked em_booking_status_changed
+     * @param EM_Booking $booking Can also be an EM_Multiple_Booking when using the multiple bookings mode of Events Manager Pro.
+     * @param array $args
+     * @return bool
+     */
+    public function subscribe_on_booking_approval($booking, $args = [])
+    {
+        if (! isset($args['status']) || (int) $args['status'] !== self::STATUS_APPROVED) {
+            return false;
+        }
+
+        if (empty($booking->booking_meta[ self::OPTIN_META_KEY ])) {
+            return false;
+        }
+
+        return $this->subscribe_from_booking($booking);
+    }
+
+    /**
+     * @param EM_Booking $booking
+     * @return bool
+     */
+    protected function subscribe_from_booking($booking)
+    {
         $data = $this->get_subscriber_data($booking);
         if (empty($data['EMAIL'])) {
             return false;
+        }
+
+        // remove the stored opt-in, so later status changes (eg. approved again after being cancelled) do not subscribe again
+        if (! empty($booking->booking_meta[ self::OPTIN_META_KEY ]) && method_exists($booking, 'update_meta')) {
+            $booking->update_meta(self::OPTIN_META_KEY, null);
         }
 
         return $this->subscribe($data, $booking->booking_id);
