@@ -145,6 +145,12 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
             return false;
         }
 
+        // for a booking that is part of a multiple booking (Events Manager Pro), only the opt-in of the main booking counts,
+        // so the person is subscribed once, by whichever of these bookings is approved first
+        if (class_exists('EM_Multiple_Bookings')) {
+            $booking = EM_Multiple_Bookings::get_main_booking($booking) ?: $booking;
+        }
+
         if (empty($booking->booking_meta[ self::OPTIN_META_KEY ])) {
             return false;
         }
@@ -164,7 +170,7 @@ class MC4WP_Events_Manager_Integration extends MC4WP_Integration
         }
 
         // remove the stored opt-in, so later status changes (eg. approved again after being cancelled) do not subscribe again
-        if (! empty($booking->booking_meta[ self::OPTIN_META_KEY ]) && method_exists($booking, 'update_meta')) {
+        if (! empty($booking->booking_meta[ self::OPTIN_META_KEY ])) {
             $booking->update_meta(self::OPTIN_META_KEY, null);
         }
 
